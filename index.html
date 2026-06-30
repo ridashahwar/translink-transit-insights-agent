@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TransLink Transit Insights Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --translink-blue: #003E6B;
+      --translink-blue-hover: #002D54;
+      --translink-yellow: #FFC72C;
+      --teal-accent: #0D9488;
+      --teal-accent-light: #CCFBF1;
+      --navy-900: #0F172A;
+      --navy-800: #1E293B;
+      --navy-700: #334155;
+      --slate-300: #CBD5E1;
+      --slate-100: #F1F5F9;
+      --slate-50: #F8FAFC;
+      --white: #FFFFFF;
+      --success: #10B981;
+      --error: #EF4444;
+      --warning: #F59E0B;
+      --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+      --shadow-premium: 0 20px 25px -5px rgba(15,23,42,0.05), 0 8px 10px -6px rgba(15,23,42,0.05);
+      --radius: 12px;
+      --font-main: 'Plus Jakarta Sans', sans-serif;
+      --font-heading: 'Outfit', sans-serif;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-main); background-color: var(--slate-100); color: var(--navy-800); line-height: 1.6; min-height: 100vh; display: flex; flex-direction: column; }
+    h1,h2,h3,h4 { font-family: var(--font-heading); font-weight: 700; color: var(--navy-900); }
+    header { background: linear-gradient(135deg, var(--translink-blue) 0%, var(--translink-blue-hover) 100%); color: var(--white); padding: 1.25rem 2rem; box-shadow: var(--shadow-md); position: sticky; top: 0; z-index: 100; border-bottom: 3px solid var(--translink-yellow); }
+    .header-container { max-width: 1400px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .logo-area { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-icon { background-color: var(--translink-yellow); color: var(--translink-blue); width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.25rem; }
+    .logo-text h1 { color: var(--white); font-size: 1.35rem; font-weight: 700; letter-spacing: -0.025em; }
+    .logo-text p { font-size: 0.8rem; color: var(--slate-300); font-weight: 500; }
+    .header-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .badge { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; }
+    .badge-live { background-color: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16,185,129,0.4); color: #6EE7B7; }
+    .badge-demo { background-color: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); color: var(--translink-yellow); }
+    main { flex: 1; max-width: 1400px; width: 100%; margin: 2rem auto; padding: 0 1.5rem; display: grid; grid-template-columns: 360px 1fr; gap: 2rem; }
+    @media (max-width: 1024px) { main { grid-template-columns: 1fr; } }
+    .card { background-color: var(--white); border-radius: var(--radius); border: 1px solid rgba(226,232,240,0.8); box-shadow: var(--shadow-premium); padding: 1.75rem; transition: var(--transition); }
+    .control-panel h2 { font-size: 1.25rem; margin-bottom: 0.5rem; border-bottom: 2px solid var(--slate-100); padding-bottom: 0.75rem; }
+    .form-group { margin-bottom: 1.25rem; position: relative; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--navy-700); }
+    .input-wrapper { position: relative; }
+    .input-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--slate-300); display: flex; align-items: center; pointer-events: none; }
+    .form-group input[type="text"] { width: 100%; padding: 0.75rem 1rem 0.75rem 2.25rem; border: 1.5px solid var(--slate-300); border-radius: 8px; font-family: var(--font-main); font-size: 0.9rem; color: var(--navy-900); outline: none; transition: var(--transition); }
+    .form-group input[type="text"]:focus { border-color: var(--translink-blue); box-shadow: 0 0 0 3px rgba(0,62,107,0.1); }
+    .suggestions-list { position: absolute; top: 100%; left: 0; right: 0; background: var(--white); border: 1.5px solid var(--slate-300); border-top: none; border-radius: 0 0 8px 8px; box-shadow: var(--shadow-lg); max-height: 200px; overflow-y: auto; z-index: 50; display: none; }
+    .suggestion-item { padding: 0.6rem 1rem; font-size: 0.85rem; cursor: pointer; transition: var(--transition); display: flex; flex-direction: column; }
+    .suggestion-item:hover { background-color: var(--slate-100); color: var(--translink-blue); }
+    .suggestion-item .sug-name { font-weight: 600; }
+    .suggestion-item .sug-sub { font-size: 0.75rem; color: var(--navy-700); }
+    .priority-grid { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-top: 0.5rem; }
+    .priority-option { position: relative; border: 1.5px solid var(--slate-300); border-radius: 8px; padding: 0.75rem 1rem; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; transition: var(--transition); }
+    .priority-option input[type="radio"] { position: absolute; opacity: 0; cursor: pointer; }
+    .priority-option:hover { border-color: var(--teal-accent); background-color: rgba(13,148,136,0.02); }
+    .priority-option.selected { border-color: var(--teal-accent); background-color: rgba(13,148,136,0.05); box-shadow: 0 0 0 1px var(--teal-accent); }
+    .priority-icon { font-size: 1.25rem; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background-color: var(--slate-100); transition: var(--transition); }
+    .priority-option.selected .priority-icon { background-color: var(--teal-accent); color: var(--white); }
+    .priority-label-wrapper { display: flex; flex-direction: column; }
+    .priority-title { font-size: 0.85rem; font-weight: 700; color: var(--navy-900); }
+    .priority-desc { font-size: 0.75rem; color: var(--navy-700); }
+    .gemini-key-group { background: rgba(0,62,107,0.04); border: 1.5px solid rgba(0,62,107,0.15); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.25rem; }
+    .gemini-key-group label { color: var(--translink-blue); font-size: 0.82rem; }
+    .gemini-key-group input { border: none; background: transparent; padding: 0.4rem 0 0.4rem 0; font-size: 0.85rem; width: 100%; outline: none; color: var(--navy-900); font-family: monospace; }
+    .gemini-key-hint { font-size: 0.72rem; color: var(--navy-700); margin-top: 0.25rem; }
+    .btn-generate { width: 100%; background: linear-gradient(135deg, var(--translink-blue) 0%, #005A9C 100%); color: var(--white); border: none; padding: 1rem; border-radius: 8px; font-family: var(--font-heading); font-weight: 700; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: var(--shadow-md); transition: var(--transition); margin-top: 1.5rem; }
+    .btn-generate:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,62,107,0.25); }
+    .btn-generate:disabled { opacity: 0.6; cursor: not-allowed; }
+    .dashboard-area { display: flex; flex-direction: column; gap: 1.5rem; min-height: 500px; }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 5rem 2rem; flex: 1; }
+    .empty-state-icon { font-size: 3.5rem; color: var(--slate-300); margin-bottom: 1.5rem; animation: pulse 3s infinite ease-in-out; }
+    @keyframes pulse { 0%,100%{transform:scale(1);opacity:0.7;}50%{transform:scale(1.05);opacity:1;} }
+    .empty-state h3 { font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--navy-700); }
+    .empty-state p { color: var(--navy-700); max-width: 420px; font-size: 0.95rem; }
+    .data-ready-badge { display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: var(--success); font-size: 0.78rem; font-weight: 600; padding: 0.3rem 0.7rem; border-radius: 999px; margin-top: 1rem; }
+    .loading-state { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 5rem 2rem; flex: 1; gap: 1rem; }
+    .train-track { width: 250px; height: 4px; background: var(--slate-300); position: relative; border-radius: 2px; overflow: hidden; }
+    .train-dot { width: 12px; height: 12px; background: var(--translink-yellow); border: 2px solid var(--translink-blue); border-radius: 50%; position: absolute; top: -4px; left: -12px; animation: moveTrain 2s infinite ease-in-out; }
+    @keyframes moveTrain { 0%{left:-12px;}50%{left:calc(100% + 12px);background-color:var(--teal-accent);}100%{left:-12px;} }
+    .loading-text { font-family: var(--font-heading); font-size: 1.1rem; font-weight: 600; color: var(--translink-blue); text-transform: uppercase; letter-spacing: 0.1em; }
+    .loading-step { font-size: 0.82rem; color: var(--navy-700); min-height: 1.4em; transition: var(--transition); }
+    .report-layout { display: none; flex-direction: column; gap: 1.5rem; animation: fadeIn 0.4s ease-out forwards; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(15px);}to{opacity:1;transform:translateY(0);} }
+    .report-title-block { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--slate-300); padding-bottom: 1rem; flex-wrap: wrap; gap: 1rem; }
+    .report-subtitle { font-size: 0.85rem; color: var(--navy-700); display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; flex-wrap: wrap; }
+    .report-actions { display: flex; gap: 0.5rem; }
+    .btn-secondary { background-color: var(--white); border: 1px solid var(--slate-300); color: var(--navy-800); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.8rem; font-family: var(--font-main); font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.35rem; transition: var(--transition); }
+    .btn-secondary:hover { background-color: var(--slate-50); border-color: var(--navy-700); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; }
+    .metric-card { background: var(--slate-50); border: 1px solid rgba(226,232,240,0.8); border-radius: 10px; padding: 1.25rem; display: flex; align-items: center; gap: 1rem; transition: var(--transition); }
+    .metric-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .metric-card.comparison-highlight { border-left: 4px solid var(--teal-accent); }
+    .metric-icon { width: 48px; height: 48px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background-color: rgba(0,62,107,0.06); }
+    .metric-details { flex-grow: 1; }
+    .metric-val { font-family: var(--font-heading); font-size: 1.65rem; font-weight: 700; color: var(--navy-900); line-height: 1.2; }
+    .metric-lbl { font-size: 0.75rem; font-weight: 600; color: var(--navy-700); text-transform: uppercase; letter-spacing: 0.05em; }
+    .comparison-table-wrapper { overflow-x: auto; border: 1.5px solid var(--slate-300); border-radius: 8px; }
+    .comparison-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .comparison-table th, .comparison-table td { padding: 0.75rem 1rem; border-bottom: 1.5px solid var(--slate-300); }
+    .comparison-table th { background-color: var(--slate-100); font-weight: 700; }
+    .comparison-table tr:last-child td { border-bottom: none; }
+    .comparison-table td.winner { background-color: rgba(16,185,129,0.06); font-weight: 600; }
+    .winner-badge { display: inline-flex; align-items: center; background-color: var(--success); color: var(--white); font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.5rem; }
+    .dashboard-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem; }
+    @media (max-width: 900px) { .dashboard-grid { grid-template-columns: 1fr; } }
+    .chart-container-wrapper { min-height: 350px; display: flex; flex-direction: column; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .chart-header h3 { font-size: 1.05rem; }
+    .chart-canvas-box { position: relative; flex-grow: 1; height: 280px; }
+    .routes-block { margin-top: 1rem; }
+    .routes-block h4 { font-size: 0.85rem; color: var(--navy-700); margin-bottom: 0.5rem; font-weight: 600; }
+    .routes-list { display: flex; flex-wrap: wrap; gap: 0.35rem; max-height: 100px; overflow-y: auto; }
+    .route-badge { background-color: var(--slate-100); border: 1px solid var(--slate-300); color: var(--navy-900); font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.6rem; border-radius: 6px; }
+    .route-badge.skytrain { background-color: rgba(0,62,107,0.1); border-color: rgba(0,62,107,0.3); color: var(--translink-blue); }
+    .route-badge.rapidbus { background-color: var(--teal-accent-light); border-color: rgba(13,148,136,0.3); color: var(--teal-accent); }
+    .narrative-block { display: flex; flex-direction: column; border-left: 4px solid var(--translink-blue); padding-left: 1.25rem; }
+    .narrative-block.comparison { border-left-color: var(--teal-accent); }
+    .narrative-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .narrative-header h3 { font-size: 1.05rem; }
+    .narrative-ai-badge { background-color: rgba(0,62,107,0.08); color: var(--translink-blue); font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 4px; letter-spacing: 0.05em; }
+    .narrative-verified-badge { background-color: rgba(16,185,129,0.1); color: var(--success); font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 4px; }
+    .narrative-text { font-size: 0.9rem; color: var(--navy-800); line-height: 1.65; flex-grow: 1; }
+    .error-box { background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 8px; padding: 1rem 1.25rem; color: #991B1B; font-size: 0.88rem; display: flex; gap: 0.75rem; align-items: flex-start; }
+    footer { background-color: var(--navy-900); color: var(--slate-300); text-align: center; padding: 1.5rem; font-size: 0.8rem; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05); }
+    footer p { max-width: 1400px; margin: 0 auto; }
+
+    /* FIFA styles */
+    .fifa-banner { background: linear-gradient(135deg, #00204A 0%, #004B87 50%, #00204A 100%); border: 2px solid var(--translink-yellow); border-radius: var(--radius); padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; box-shadow: var(--shadow-premium); }
+    .fifa-banner-text { display: flex; align-items: center; gap: 0.85rem; color: var(--white); }
+    .fifa-icon { font-size: 1.75rem; }
+    .fifa-banner-text h4 { color: var(--white); font-size: 0.95rem; margin-bottom: 0.15rem; }
+    .fifa-banner-text p { font-size: 0.78rem; color: var(--slate-300); }
+    .btn-fifa { background-color: var(--translink-yellow); color: var(--translink-blue); border: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-family: var(--font-heading); font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: var(--transition); white-space: nowrap; }
+    .btn-fifa:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(255,199,44,0.4); }
+    .fifa-panel { display: none; border: 2px solid var(--translink-yellow); border-radius: var(--radius); padding: 1.5rem; background: linear-gradient(180deg,rgba(0,62,107,0.03) 0%,transparent 100%); }
+    .fifa-panel-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; justify-content: space-between; flex-wrap: wrap; }
+    .fifa-panel-title { display: flex; align-items: center; gap: 0.6rem; }
+    .fifa-panel-title h3 { font-size: 1.1rem; }
+    .fifa-close-btn { background: none; border: none; cursor: pointer; color: var(--navy-700); font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.7rem; border-radius: 6px; transition: var(--transition); }
+    .fifa-close-btn:hover { background-color: var(--slate-100); }
+    .fifa-alert-box { background-color: #FFFBEB; border: 1.5px solid var(--translink-yellow); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1.25rem; display: flex; gap: 0.75rem; }
+    .fifa-alert-icon { font-size: 1.2rem; flex-shrink: 0; }
+    .fifa-alert-content p { font-size: 0.85rem; color: var(--navy-800); line-height: 1.55; }
+    .fifa-alert-content strong { color: var(--translink-blue); }
+    .fifa-routes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .fifa-route-card { background-color: var(--white); border: 1.5px solid var(--slate-300); border-radius: 10px; padding: 1rem; }
+    .fifa-route-card h5 { font-size: 0.85rem; color: var(--translink-blue); margin-bottom: 0.5rem; }
+    .fifa-route-card p { font-size: 0.78rem; color: var(--navy-700); line-height: 1.5; }
+    .fifa-schedule-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .fifa-schedule-table th { background-color: var(--translink-blue); color: var(--white); padding: 0.6rem 0.85rem; text-align: left; font-weight: 700; }
+    .fifa-schedule-table th:first-child { border-radius: 6px 0 0 0; }
+    .fifa-schedule-table th:last-child { border-radius: 0 6px 0 0; }
+    .fifa-schedule-table td { padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--slate-300); }
+    .fifa-schedule-table tr:last-child td { border-bottom: none; }
+    .match-day-tag { background-color: rgba(0,62,107,0.08); color: var(--translink-blue); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-container">
+      <div class="logo-area">
+        <div class="logo-icon">T</div>
+        <div class="logo-text">
+          <h1>TransLink Transit Insights Agent</h1>
+          <p>Metro Vancouver Civic Analytics Portal</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-live">⚡ LIVE GTFS DATA</span>
+        <span class="badge badge-demo">GEMINI AI</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card control-panel" aria-label="Control Panel">
+      <h2>Configure Analysis</h2>
+      <p style="font-size:0.8rem;color:var(--navy-700);margin-bottom:1.5rem;">
+        Analyze real transit service for any Metro Vancouver neighbourhood using live TransLink GTFS data.
+      </p>
+
+      <form id="insight-form" onsubmit="event.preventDefault(); handleFormSubmit();">
+        <div class="form-group">
+          <label for="primary-neighborhood">Primary Neighbourhood</label>
+          <div class="input-wrapper">
+            <span class="input-icon">
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+            </span>
+            <input type="text" id="primary-neighborhood" placeholder="e.g. Sapperton, New Westminster" autocomplete="off" required>
+          </div>
+          <div id="primary-suggestions" class="suggestions-list"></div>
+        </div>
+        <div class="form-group">
+          <label for="secondary-neighborhood">Comparison Neighbourhood <span style="font-weight:normal;opacity:0.7;">(Optional)</span></label>
+          <div class="input-wrapper">
+            <span class="input-icon">
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm.5-5v1h1a.5.5 0 0 1 0 1h-1v1a.5.5 0 0 1-1 0v-1h-1a.5.5 0 0 1 0-1h1v-1a.5.5 0 0 1 1 0Zm-2-5.997a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><path d="M2 1a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 1.5 14h6.082a6 6 0 0 1 1.48-1H1.5a.5.5 0 0 1-.5-.5V3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v4.082a6 6 0 0 1 1 1.48V3a2 2 0 0 0-2-2H2Z"/></svg>
+            </span>
+            <input type="text" id="secondary-neighborhood" placeholder="e.g. Metrotown, Burnaby" autocomplete="off">
+          </div>
+          <div id="secondary-suggestions" class="suggestions-list"></div>
+        </div>
+        <div class="form-group">
+          <label>What matters most to you?</label>
+          <div class="priority-grid">
+            <label class="priority-option selected" id="p-balanced-label">
+              <input type="radio" name="priority" value="Balanced view" checked onchange="updatePriorityUI(this)">
+              <span class="priority-icon">📊</span>
+              <span class="priority-label-wrapper"><span class="priority-title">Balanced view</span><span class="priority-desc">Overall summary across all metrics.</span></span>
+            </label>
+            <label class="priority-option" id="p-reliability-label">
+              <input type="radio" name="priority" value="Commute reliability" onchange="updatePriorityUI(this)">
+              <span class="priority-icon">⏱️</span>
+              <span class="priority-label-wrapper"><span class="priority-title">Commute reliability</span><span class="priority-desc">Peak-hour wait times and express routes.</span></span>
+            </label>
+            <label class="priority-option" id="p-night-label">
+              <input type="radio" name="priority" value="Late-night/weekend availability" onchange="updatePriorityUI(this)">
+              <span class="priority-icon">🌙</span>
+              <span class="priority-label-wrapper"><span class="priority-title">Late-night & weekends</span><span class="priority-desc">Service after 7PM and Saturday metrics.</span></span>
+            </label>
+            <label class="priority-option" id="p-connectivity-label">
+              <input type="radio" name="priority" value="Overall connectivity" onchange="updatePriorityUI(this)">
+              <span class="priority-icon">🔗</span>
+              <span class="priority-label-wrapper"><span class="priority-title">Overall connectivity</span><span class="priority-desc">Total stops and route count.</span></span>
+            </label>
+          </div>
+        </div>
+        <button type="submit" class="btn-generate" id="generate-btn">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 21l8.982-11.795m-8.982 6.13l.007-.008a3.125 3.125 0 115.15-3.69l.007-.007L18 3l-8.982 11.795m0 1.109a3.125 3.125 0 11-4.243-4.243"/></svg>
+          Generate Insights Report
+        </button>
+      </form>
+    </section>
+
+    <section class="card dashboard-area" aria-label="Analysis Dashboard">
+      <!-- FIFA Banner -->
+      <div class="fifa-banner">
+        <div class="fifa-banner-text">
+          <span class="fifa-icon">⚽</span>
+          <div>
+            <h4>FIFA World Cup 26™ is in Vancouver</h4>
+            <p>7 matches at BC Place, June 13 – July 7. See match-day transit changes & road closures.</p>
+          </div>
+        </div>
+        <button class="btn-fifa" onclick="toggleFifaPanel()" id="fifa-toggle-btn">View Match Day Mode</button>
+      </div>
+
+      <!-- FIFA Panel -->
+      <div class="fifa-panel" id="fifa-panel">
+        <div class="fifa-panel-header">
+          <div class="fifa-panel-title"><span style="font-size:1.4rem;">⚽</span><h3>FIFA Match Day Transit Mode</h3></div>
+          <button class="fifa-close-btn" onclick="toggleFifaPanel()">✕ Close</button>
+        </div>
+        <div class="fifa-alert-box">
+          <span class="fifa-alert-icon">🚧</span>
+          <div class="fifa-alert-content">
+            <p><strong>Stadium-Chinatown Station is closed to fans on match days.</strong> All ticket holders must use Main Street–Science World Station instead, and walk the "Last Mile" pedestrian route along Quebec Street and Pacific Boulevard to BC Place.</p>
+          </div>
+        </div>
+        <div class="fifa-routes-grid">
+          <div class="fifa-route-card">
+            <h5>🏟️ Getting to BC Place</h5>
+            <p>Take the Expo Line, Canada Line, or Millennium Line to <strong>Main Street–Science World Station</strong>. Stadium entrance opens 3 hours before kickoff; Last Mile route opens 4 hours before.</p>
+          </div>
+          <div class="fifa-route-card">
+            <h5>🎉 Getting to the Fan Festival</h5>
+            <p>FIFA Fan Festival at Hastings Park/PNE (June 11 – July 19), up to 25,000 visitors. Best reached via <strong>Renfrew Station</strong> or <strong>29th Ave Station</strong> plus enhanced bus service.</p>
+          </div>
+          <div class="fifa-route-card">
+            <h5>🚧 Granville St Pedestrian Zone</h5>
+            <p>Granville St (Georgia to Davie) fully closed to vehicles <strong>June 11 – July 20</strong>. Granville buses rerouted to Seymour St (northbound) and Howe St (southbound) with new dedicated bus lanes.</p>
+          </div>
+          <div class="fifa-route-card">
+            <h5>🚏 New Temporary Route</h5>
+            <p><strong>No. 1 Downtown Vancouver South circulator</strong> runs June 8 – July 12, every 15 min, 10am–midnight daily, looping Burrard, Davie, Cambie, and West Pender.</p>
+          </div>
+          <div class="fifa-route-card">
+            <h5>🌙 Late Match Service</h5>
+            <p>On evening matches (<strong>Jun 13, Jun 26, Jul 2</strong>), all 3 SkyTrain lines and SeaBus run one extra hour later to clear stadium crowds.</p>
+          </div>
+          <div class="fifa-route-card">
+            <h5>⛔ Pacific Blvd Closure</h5>
+            <p>Pacific Blvd (Cambie St Bridge off-ramp to Carrall St) fully closed <strong>May 23 – late July</strong> for stadium operations.</p>
+          </div>
+        </div>
+        <table class="fifa-schedule-table">
+          <thead><tr><th>Date</th><th>Match</th><th>Kickoff</th><th>Transit Note</th></tr></thead>
+          <tbody>
+            <tr><td>Sat, Jun 13</td><td>Group Stage</td><td>9:00 PM</td><td><span class="match-day-tag">Extended hours</span> SkyTrain/SeaBus +1hr</td></tr>
+            <tr><td>Thu, Jun 18</td><td>🇨🇦 Canada</td><td>3:00 PM</td><td>Standard match-day frequency</td></tr>
+            <tr><td>Sun, Jun 21</td><td>Group Stage</td><td>6:00 PM</td><td>Standard match-day frequency</td></tr>
+            <tr><td>Wed, Jun 24</td><td>🇨🇦 Canada</td><td>12:00 PM</td><td>Standard match-day frequency</td></tr>
+            <tr><td>Fri, Jun 26</td><td>Group Stage</td><td>8:00 PM</td><td><span class="match-day-tag">Extended hours</span> SkyTrain/SeaBus +1hr</td></tr>
+            <tr><td>Thu, Jul 2</td><td>Round of 32</td><td>8:00 PM</td><td><span class="match-day-tag">Extended hours</span> SkyTrain/SeaBus +1hr</td></tr>
+            <tr><td>Tue, Jul 7</td><td>Round of 16</td><td>1:00 PM</td><td>Standard match-day frequency</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:0.72rem;color:var(--navy-700);margin-top:0.85rem;font-style:italic;">Sources: TransLink "Taking Transit to the FIFA World Cup 2026" rider guide & City of Vancouver / Vancouver FWC26 Host Committee announcements, June 2026. Always check translink.ca/worldcupvan for live updates.</p>
+      </div>
+
+      <!-- Empty State -->
+      <div id="view-empty" class="empty-state">
+        <div class="empty-state-icon">🗺️</div>
+        <h3>Ready to Analyze</h3>
+        <p>Enter any Metro Vancouver neighbourhood and click <strong>Generate Insights Report</strong>. Real TransLink schedule data will be analyzed live.</p>
+        <div class="data-ready-badge" id="data-status-badge">⏳ Loading GTFS data...</div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="view-loading" class="loading-state">
+        <div class="train-track"><div class="train-dot"></div></div>
+        <p class="loading-text">Analyzing Transit Data...</p>
+        <p class="loading-step" id="loading-step">Geocoding neighbourhood...</p>
+      </div>
+
+      <!-- Report Layout -->
+      <div id="view-report" class="report-layout">
+        <div class="report-title-block">
+          <div>
+            <h2 id="report-title"></h2>
+            <div class="report-subtitle" id="report-subtitle-content"></div>
+          </div>
+          <div class="report-actions">
+            <button class="btn-secondary" onclick="exportDataJSON()">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+              Export JSON
+            </button>
+            <button class="btn-secondary" onclick="window.print()">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0a2.25 2.25 0 01-2.25 2.25H8.59A2.25 2.25 0 016.34 18m11.318-4.171A3 3 0 0018 7.5h-.72V6.28a4.5 4.5 0 00-9 0V7.5H7.5a3 3 0 00-2.25 5.4m11.318-1.579a42.407 42.407 0 01-11.318 0"/></svg>
+              Print Report
+            </button>
+          </div>
+        </div>
+        <div id="metrics-container" class="metrics-grid"></div>
+        <div id="comparison-table-section" style="display:none;">
+          <h3 style="font-size:1.05rem;margin-bottom:0.75rem;">Metric Performance Breakdown</h3>
+          <div class="comparison-table-wrapper">
+            <table class="comparison-table">
+              <thead><tr><th>Transit Metric</th><th id="th-primary">Primary</th><th id="th-secondary">Comparison</th></tr></thead>
+              <tbody id="comparison-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="card chart-container-wrapper" style="box-shadow:none;border:1.5px solid var(--slate-300);padding:1.25rem;">
+            <div class="chart-header">
+              <h3>Wait Times by Time Period</h3>
+              <span style="font-size:0.75rem;color:var(--navy-700);font-weight:500;">Lower = more frequent</span>
+            </div>
+            <div class="chart-canvas-box"><canvas id="waitTimesChart"></canvas></div>
+            <div class="routes-block">
+              <h4 id="routes-heading">Available Transit Routes</h4>
+              <div class="routes-list" id="routes-list-container"></div>
+            </div>
+          </div>
+          <div class="card narrative-block" id="narrative-card-border" style="box-shadow:none;border:1px solid rgba(226,232,240,0.8);padding:1.25rem;">
+            <div class="narrative-header">
+              <h3>Narrative Insights Report</h3>
+              <span class="narrative-ai-badge">GEMINI AI</span>
+              <span class="narrative-verified-badge" id="verified-badge" style="display:none;">✓ VERIFIED</span>
+            </div>
+            <div class="narrative-text" id="narrative-report-text">Generating report...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 TransLink Transit Insights Agent. Built on real TransLink GTFS open data (June 2026 feed) + Gemini AI. Capstone project — Google/Kaggle 5-Day AI Agents Intensive Vibe Coding Course. Agents for Good track.</p>
+  </footer>
+
+  <script>
+    // ============================================================
+    // CONFIGURATION
+    // ============================================================
+    const PERIOD_ORDER = [
+      "Early Morning (5-9am)",
+      "Midday (9am-3pm)",
+      "Afternoon Rush (3-7pm)",
+      "Evening (7-11pm)",
+      "Night (11pm-5am)"
+    ];
+    const PERIOD_HOURS = {
+      "Early Morning (5-9am)": 4,
+      "Midday (9am-3pm)": 6,
+      "Afternoon Rush (3-7pm)": 4,
+      "Evening (7-11pm)": 4,
+      "Night (11pm-5am)": 6
+    };
+
+    // ============================================================
+    // DATA LOADING
+    // ============================================================
+    let stopsData = null;
+    let routesLookup = null;
+    let dataReady = false;
+
+    async function loadGTFSData() {
+      try {
+        setLoadingStep('Loading GTFS stops data...');
+        const [stopsResp, routesResp] = await Promise.all([
+          fetch('stops_export.json'),
+          fetch('routes_lookup.json')
+        ]);
+        stopsData = await stopsResp.json();
+        routesLookup = await routesResp.json();
+        dataReady = true;
+        const badge = document.getElementById('data-status-badge');
+        badge.textContent = `✅ ${Object.keys(stopsData).length.toLocaleString()} stops loaded — any Metro Vancouver neighbourhood supported`;
+        badge.style.background = 'rgba(16,185,129,0.1)';
+        badge.style.borderColor = 'rgba(16,185,129,0.3)';
+        badge.style.color = 'var(--success)';
+        console.log(`GTFS data loaded: ${Object.keys(stopsData).length} stops, ${Object.keys(routesLookup).length} routes`);
+      } catch (err) {
+        const badge = document.getElementById('data-status-badge');
+        badge.textContent = '⚠️ Could not load GTFS data — ensure stops_export.json and routes_lookup.json are in the same folder as this HTML file';
+        badge.style.background = '#FEF2F2';
+        badge.style.borderColor = '#FCA5A5';
+        badge.style.color = '#991B1B';
+        console.error('Failed to load GTFS data:', err);
+      }
+    }
+
+    // ============================================================
+    // GEOCODING (live, any place name)
+    // ============================================================
+    async function geocodePlace(placeName) {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(placeName + ', Metro Vancouver, BC, Canada')}&format=json&limit=1`;
+      const resp = await fetch(url, { headers: { 'User-Agent': 'TransLinkTransitInsightsAgent/1.0 (educational)' } });
+      const results = await resp.json();
+      if (!results || results.length === 0) throw new Error(`Could not find location: "${placeName}"`);
+      return {
+        lat: parseFloat(results[0].lat),
+        lon: parseFloat(results[0].lon),
+        display_name: results[0].display_name
+      };
+    }
+
+    // ============================================================
+    // HAVERSINE DISTANCE
+    // ============================================================
+    function haversineDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const phi1 = lat1 * Math.PI / 180;
+      const phi2 = lat2 * Math.PI / 180;
+      const dphi = (lat2 - lat1) * Math.PI / 180;
+      const dlambda = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dphi/2)**2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dlambda/2)**2;
+      return R * 2 * Math.asin(Math.sqrt(a));
+    }
+
+    // ============================================================
+    // CORE TRANSIT ANALYSIS (runs live in-browser from GTFS data)
+    // ============================================================
+    function analyzeTransitService(location, radiusM = 800) {
+      const nearbyStops = [];
+      for (const [stopId, stop] of Object.entries(stopsData)) {
+        const dist = haversineDistance(location.lat, location.lon, stop.lat, stop.lon);
+        if (dist <= radiusM) nearbyStops.push({ ...stop, stop_id: stopId, distance_m: dist });
+      }
+      if (nearbyStops.length === 0) throw new Error('No transit stops found near this location. Try a more central address.');
+
+      // Aggregate metrics across all nearby stops
+      const periodTotals = [0, 0, 0, 0, 0]; // early/midday/rush/evening/night
+      let wdTotal = 0, satTotal = 0;
+      const allRouteIds = new Set();
+
+      for (const stop of nearbyStops) {
+        for (let i = 0; i < 5; i++) periodTotals[i] += (stop.periods[i] || 0);
+        wdTotal += stop.wd_total || 0;
+        satTotal += stop.sat_total || 0;
+        for (const rid of (stop.routes || [])) allRouteIds.add(rid);
+      }
+
+      const numStops = nearbyStops.length;
+
+      // Calculate headway (avg minutes between buses) per period
+      const periodSummary = PERIOD_ORDER.map((period, i) => {
+        const totalArrivals = periodTotals[i];
+        const hoursInPeriod = PERIOD_HOURS[period];
+        const arrivalsPerStopPerHour = totalArrivals / numStops / hoursInPeriod;
+        const avgHeadway = arrivalsPerStopPerHour > 0 ? Math.round((60 / arrivalsPerStopPerHour) * 10) / 10 : 999;
+        return { period, avg_headway_minutes: avgHeadway, total_arrivals: totalArrivals };
+      });
+
+      // Resolve route names
+      const routeNames = [...allRouteIds]
+        .map(rid => routesLookup[rid] || rid)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .sort();
+
+      return {
+        place_name: location.display_name.split(',').slice(0, 2).join(',').trim(),
+        location,
+        num_stops: numStops,
+        num_routes: routeNames.length,
+        route_names: routeNames,
+        period_summary: periodSummary,
+        weekday_total_arrivals: wdTotal,
+        saturday_total_arrivals: satTotal,
+        weekend_service_ratio: wdTotal > 0 ? Math.round((satTotal / wdTotal) * 100) / 100 : 0
+      };
+    }
+
+    // ============================================================
+    // CRITIC / EVALUATOR AGENT
+    // ============================================================
+    function evaluateReport(reportText, analysisResult, comparisonResult) {
+      const issues = [];
+      const expectedStops = String(analysisResult.num_stops);
+      const expectedRoutes = String(analysisResult.num_routes);
+      const validRouteCounts = new Set([expectedRoutes]);
+      const validStopCounts = new Set([expectedStops]);
+
+      if (comparisonResult) {
+        validRouteCounts.add(String(comparisonResult.num_routes));
+        validStopCounts.add(String(comparisonResult.num_stops));
+      }
+
+      if (!reportText.includes(expectedStops)) issues.push(`Expected stop count (${expectedStops}) not found`);
+      if (!reportText.includes(expectedRoutes)) issues.push(`Expected route count (${expectedRoutes}) not found`);
+
+      const routeMentions = reportText.match(/(\d+)\s*(?:distinct\s*)?routes?/gi) || [];
+      routeMentions.forEach(m => {
+        const num = m.match(/\d+/)[0];
+        if (!validRouteCounts.has(num)) issues.push(`Report mentions ${num} routes but valid values are ${[...validRouteCounts].join(', ')}`);
+      });
+
+      const stopMentions = reportText.match(/(\d+)\s*(?:transit\s*)?stops?/gi) || [];
+      stopMentions.forEach(m => {
+        const num = m.match(/\d+/)[0];
+        if (!validStopCounts.has(num)) issues.push(`Report mentions ${num} stops but valid values are ${[...validStopCounts].join(', ')}`);
+      });
+
+      return { passed: issues.length === 0, issues };
+    }
+
+    // ============================================================
+    // GEMINI REPORT GENERATOR (with self-correcting retry loop)
+    // ============================================================
+    async function callGemini(prompt, apiKey) {
+      // Try models in order until one works
+      const models = ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-2.5-flash'];
+      let lastError = null;
+      for (const model of models) {
+        try {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { maxOutputTokens: 1024, temperature: 0.7 }
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            console.warn(`Model ${model} failed:`, JSON.stringify(data));
+            lastError = data.error?.message || `HTTP ${resp.status}`;
+            continue;
+          }
+          console.log(`Success with model: ${model}`);
+          return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        } catch(e) {
+          console.warn(`Model ${model} threw:`, e.message);
+          lastError = e.message;
+        }
+      }
+      throw new Error(`All models failed. Last error: ${lastError}`);
+    }
+
+    function buildPrompt(analysisResult, comparisonResult, userPriority, correctionNote = '') {
+      let prompt = `You are a helpful civic transit analyst writing for everyday residents (not transit experts).
+
+Here is REAL TransLink GTFS transit service data for ${analysisResult.place_name}. Use ONLY these exact numbers — do not invent or round differently:
+
+- Number of transit stops nearby: ${analysisResult.num_stops}
+- Number of distinct routes serving the area: ${analysisResult.num_routes}
+- Route names: ${analysisResult.route_names.join(', ')}
+- Average wait time by time of day:
+${analysisResult.period_summary.map(p => `  - ${p.period}: ${p.avg_headway_minutes} minutes`).join('\n')}
+- Weekend service vs weekday: ${Math.round(analysisResult.weekend_service_ratio * 100)}% as many buses on Saturday
+
+IMPORTANT: When stating the number of routes, you MUST say exactly ${analysisResult.num_routes}. When stating stops, say exactly ${analysisResult.num_stops}.
+
+The user cares most about: **${userPriority}**. Lead with and emphasize this aspect.
+
+Write a short, clear, friendly insight report (150-200 words) for a resident or someone considering moving here.
+Avoid jargon. Never use the word "headway" — say "wait time" instead.`;
+
+      if (comparisonResult) {
+        prompt += `\n\nALSO compare to ${comparisonResult.place_name}, which has EXACTLY:
+- ${comparisonResult.num_stops} stops, ${comparisonResult.num_routes} routes
+- Wait times: ${comparisonResult.period_summary.map(p => `${p.period}: ${p.avg_headway_minutes}min`).join(', ')}
+
+Add a 50-75 word comparison paragraph focusing on the user's priority.`;
+      }
+
+      if (correctionNote) {
+        prompt += `\n\nCORRECTION NEEDED from previous attempt:\n${correctionNote}\nPlease fix these issues using only the exact numbers provided above.`;
+      }
+
+      return prompt;
+    }
+
+    async function generateVerifiedReport(analysisResult, comparisonResult, userPriority, apiKey, maxRetries = 2) {
+      let reportText = await callGemini(buildPrompt(analysisResult, comparisonResult, userPriority), apiKey);
+      let evaluation = evaluateReport(reportText, analysisResult, comparisonResult);
+      let attempts = 1;
+
+      while (!evaluation.passed && attempts <= maxRetries) {
+        console.warn(`Critic found issues (attempt ${attempts}):`, evaluation.issues);
+        const correctionNote = evaluation.issues.map(i => `- ${i}`).join('\n');
+        reportText = await callGemini(buildPrompt(analysisResult, comparisonResult, userPriority, correctionNote), apiKey);
+        evaluation = evaluateReport(reportText, analysisResult, comparisonResult);
+        attempts++;
+      }
+
+      return { report: reportText, verified: evaluation.passed, attempts, issues: evaluation.issues };
+    }
+
+    // ============================================================
+    // UI HELPERS
+    // ============================================================
+    let waitTimesChartObj = null;
+    let latestReportData = null;
+
+    function setLoadingStep(text) {
+      const el = document.getElementById('loading-step');
+      if (el) el.textContent = text;
+    }
+
+    function updatePriorityUI(radio) {
+      document.querySelectorAll('.priority-option').forEach(el => el.classList.remove('selected'));
+      const key = radio.value.toLowerCase().split('/')[0].split(' ')[0];
+      const label = document.getElementById(`p-${key}-label`);
+      if (label) label.classList.add('selected');
+    }
+
+    function toggleFifaPanel() {
+      const panel = document.getElementById('fifa-panel');
+      const btn = document.getElementById('fifa-toggle-btn');
+      const isOpen = panel.style.display === 'block';
+      panel.style.display = isOpen ? 'none' : 'block';
+      btn.textContent = isOpen ? 'View Match Day Mode' : 'Hide Match Day Mode';
+      if (!isOpen) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function showView(viewId) {
+      ['view-empty', 'view-loading', 'view-report'].forEach(id => {
+        document.getElementById(id).style.display = 'none';
+      });
+      const el = document.getElementById(viewId);
+      if (el) el.style.display = viewId === 'view-report' ? 'flex' : (viewId === 'view-loading' ? 'flex' : 'flex');
+    }
+
+    // Autocomplete from existing neighbourhood names for faster UX
+    const knownNeighbourhoods = [
+      'Sapperton, New Westminster', 'Yaletown, Vancouver', 'Mount Pleasant, Vancouver',
+      'Hastings-Sunrise, Vancouver', 'Waterfront, Vancouver', 'Metrotown, Burnaby',
+      'Kitsilano, Vancouver', 'Downtown Vancouver', 'Commercial Drive, Vancouver',
+      'Surrey City Centre', 'Richmond City Centre', 'Coquitlam City Centre',
+      'Lonsdale, North Vancouver', 'Guildford, Surrey', 'Whalley, Surrey',
+      'New Westminster', 'Burnaby Heights', 'Joyce-Collingwood, Vancouver',
+      'Oakridge, Vancouver', 'Marpole, Vancouver', 'Grandview-Woodland, Vancouver',
+      'Steveston, Richmond', 'Port Moody', 'Tsawwassen'
+    ];
+
+    function setupAutocomplete(inputId, suggestionsId) {
+      const input = document.getElementById(inputId);
+      const suggestions = document.getElementById(suggestionsId);
+      input.addEventListener('input', () => {
+        const val = input.value.trim().toLowerCase();
+        suggestions.innerHTML = '';
+        if (!val || val.length < 2) { suggestions.style.display = 'none'; return; }
+        const filtered = knownNeighbourhoods.filter(n => n.toLowerCase().includes(val));
+        if (filtered.length === 0) { suggestions.style.display = 'none'; return; }
+        filtered.slice(0, 6).forEach(name => {
+          const div = document.createElement('div');
+          div.className = 'suggestion-item';
+          const parts = name.split(',');
+          div.innerHTML = `<span class="sug-name">${parts[0]}</span><span class="sug-sub">${parts.slice(1).join(',').trim()}</span>`;
+          div.addEventListener('click', () => { input.value = name; suggestions.style.display = 'none'; });
+          suggestions.appendChild(div);
+        });
+        suggestions.style.display = 'block';
+      });
+      document.addEventListener('click', e => { if (e.target !== input) suggestions.style.display = 'none'; });
+    }
+    setupAutocomplete('primary-neighborhood', 'primary-suggestions');
+    setupAutocomplete('secondary-neighborhood', 'secondary-suggestions');
+
+    // ============================================================
+    // MAIN FORM HANDLER
+    // ============================================================
+    async function handleFormSubmit() {
+      if (!dataReady) { alert('GTFS data is still loading. Please wait a moment and try again.'); return; }
+
+      const primaryInput = document.getElementById('primary-neighborhood').value.trim();
+      const secondaryInput = document.getElementById('secondary-neighborhood').value.trim();
+      const priority = document.querySelector('input[name="priority"]:checked').value;
+      // SECURITY NOTE: Do not hardcode API keys in public repositories.
+      // For local testing, replace the placeholder below with your own key
+      // from https://aistudio.google.com — or better, prompt the user for
+      // it via an input field (see README.md for the recommended approach).
+      const apiKey = 'YOUR_GEMINI_API_KEY_HERE';
+
+      if (!primaryInput) return;
+      const btn = document.getElementById('generate-btn');
+      btn.disabled = true;
+      showView('view-loading');
+
+      try {
+        // Step 1: Geocode
+        setLoadingStep(`Geocoding "${primaryInput}"...`);
+        const primaryLoc = await geocodePlace(primaryInput);
+        await new Promise(r => setTimeout(r, 80));
+
+        let secondaryLoc = null;
+        if (secondaryInput) {
+          setLoadingStep(`Geocoding "${secondaryInput}"...`);
+          secondaryLoc = await geocodePlace(secondaryInput);
+          await new Promise(r => setTimeout(r, 80));
+        }
+
+        // Step 2: Analyze from GTFS data
+        setLoadingStep('Analyzing TransLink schedule data...');
+        const primaryResult = analyzeTransitService(primaryLoc);
+        const secondaryResult = secondaryInput ? analyzeTransitService(secondaryLoc) : null;
+        await new Promise(r => setTimeout(r, 50));
+
+        // Step 3: Generate + evaluate report via Gemini
+        setLoadingStep('Generating AI narrative report...');
+        const reportResult = await generateVerifiedReport(primaryResult, secondaryResult, priority, apiKey);
+
+        setLoadingStep(reportResult.verified
+          ? `✅ Report verified (${reportResult.attempts} attempt${reportResult.attempts > 1 ? 's' : ''})`
+          : `⚠️ Report generated (${reportResult.attempts} attempts, some checks pending)`);
+
+        await new Promise(r => setTimeout(r, 80));
+
+        latestReportData = {
+          primary: primaryResult,
+          secondary: secondaryResult,
+          priority,
+          report: reportResult.report,
+          verified: reportResult.verified,
+          attempts: reportResult.attempts,
+          generatedAt: new Date().toISOString()
+        };
+
+        renderDashboard(primaryResult, secondaryResult, priority, reportResult);
+        showView('view-report');
+
+      } catch (err) {
+        showView('view-empty');
+        const badge = document.getElementById('data-status-badge');
+        badge.textContent = `❌ Error: ${err.message}`;
+        badge.style.background = '#FEF2F2';
+        badge.style.borderColor = '#FCA5A5';
+        badge.style.color = '#991B1B';
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ============================================================
+    // RENDER DASHBOARD
+    // ============================================================
+    function renderDashboard(pData, sData, priority, reportResult) {
+      document.getElementById('report-title').textContent = sData
+        ? `${pData.place_name} vs. ${sData.place_name}`
+        : pData.place_name;
+
+      const subtitleInfo = document.getElementById('report-subtitle-content');
+      subtitleInfo.innerHTML = sData
+        ? `<span>📍 Metro Vancouver Comparison</span> <span>•</span> <span>Priority: <strong>${priority}</strong></span> <span>•</span> <span style="color:var(--success);font-weight:600;">⚡ Live GTFS</span>`
+        : `<span>📍 ${pData.location.lat.toFixed(4)}, ${pData.location.lon.toFixed(4)}</span> <span>•</span> <span>Priority: <strong>${priority}</strong></span> <span>•</span> <span style="color:var(--success);font-weight:600;">⚡ Live GTFS</span>`;
+
+      const metricsContainer = document.getElementById('metrics-container');
+      metricsContainer.innerHTML = '';
+
+      if (!sData) {
+        document.getElementById('comparison-table-section').style.display = 'none';
+        metricsContainer.innerHTML = `
+          <div class="metric-card"><div class="metric-icon">🚏</div><div class="metric-details"><div class="metric-val">${pData.num_stops}</div><div class="metric-lbl">Total Stops</div></div></div>
+          <div class="metric-card"><div class="metric-icon">🚌</div><div class="metric-details"><div class="metric-val">${pData.num_routes}</div><div class="metric-lbl">Active Routes</div></div></div>
+          <div class="metric-card"><div class="metric-icon">📅</div><div class="metric-details"><div class="metric-val">${pData.weekday_total_arrivals.toLocaleString()}</div><div class="metric-lbl">Weekday Arrivals</div></div></div>
+          <div class="metric-card"><div class="metric-icon">🔄</div><div class="metric-details"><div class="metric-val">${Math.round(pData.weekend_service_ratio*100)}%</div><div class="metric-lbl">Weekend Service Ratio</div></div></div>
+        `;
+        document.getElementById('routes-heading').textContent = 'Available Transit Routes';
+        const routesContainer = document.getElementById('routes-list-container');
+        routesContainer.innerHTML = '';
+        pData.route_names.forEach(route => {
+          const badge = document.createElement('span');
+          badge.className = 'route-badge';
+          if (/line|seabus|wce/i.test(route)) badge.classList.add('skytrain');
+          else if (/rapidbus|b-line/i.test(route)) badge.classList.add('rapidbus');
+          badge.textContent = route;
+          routesContainer.appendChild(badge);
+        });
+      } else {
+        document.getElementById('comparison-table-section').style.display = 'block';
+        document.getElementById('th-primary').textContent = pData.place_name;
+        document.getElementById('th-secondary').textContent = sData.place_name;
+        const compBody = document.getElementById('comparison-table-body');
+        compBody.innerHTML = '';
+        const pPeak = pData.period_summary.find(p => p.period.includes('Rush')).avg_headway_minutes;
+        const sPeak = sData.period_summary.find(p => p.period.includes('Rush')).avg_headway_minutes;
+        const pNight = pData.period_summary.find(p => p.period.includes('Night')).avg_headway_minutes;
+        const sNight = sData.period_summary.find(p => p.period.includes('Night')).avg_headway_minutes;
+        const metrics = [
+          { label: 'Total Stops', pv: pData.num_stops, sv: sData.num_stops, fmt: v=>v, higher: true },
+          { label: 'Active Routes', pv: pData.num_routes, sv: sData.num_routes, fmt: v=>v, higher: true },
+          { label: 'Weekday Arrivals', pv: pData.weekday_total_arrivals, sv: sData.weekday_total_arrivals, fmt: v=>v.toLocaleString(), higher: true },
+          { label: 'Weekend Ratio', pv: pData.weekend_service_ratio, sv: sData.weekend_service_ratio, fmt: v=>`${Math.round(v*100)}%`, higher: true },
+          { label: 'Peak Commute Wait', pv: pPeak, sv: sPeak, fmt: v=>`${v} mins`, higher: false },
+          { label: 'Late Night Wait', pv: pNight, sv: sNight, fmt: v=>`${v} mins`, higher: false }
+        ];
+        metrics.forEach(m => {
+          const pw = m.higher ? m.pv > m.sv : m.pv < m.sv;
+          const tie = m.pv === m.sv;
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td><strong>${m.label}</strong></td>
+            <td class="${pw&&!tie?'winner':''}">${m.fmt(m.pv)} ${pw&&!tie?'<span class="winner-badge">Better</span>':''}</td>
+            <td class="${!pw&&!tie?'winner':''}">${m.fmt(m.sv)} ${!pw&&!tie?'<span class="winner-badge">Better</span>':''}</td>
+          `;
+          compBody.appendChild(row);
+        });
+        metricsContainer.innerHTML = `
+          <div class="metric-card comparison-highlight"><div class="metric-icon">🚏</div><div class="metric-details"><div class="metric-val">${pData.num_stops} vs ${sData.num_stops}</div><div class="metric-lbl">Total Stops</div></div></div>
+          <div class="metric-card comparison-highlight"><div class="metric-icon">🚌</div><div class="metric-details"><div class="metric-val">${pData.num_routes} vs ${sData.num_routes}</div><div class="metric-lbl">Active Routes</div></div></div>
+          <div class="metric-card comparison-highlight"><div class="metric-icon">⏱️</div><div class="metric-details"><div class="metric-val">${pPeak} vs ${sPeak}</div><div class="metric-lbl">Peak Wait (mins)</div></div></div>
+          <div class="metric-card comparison-highlight"><div class="metric-icon">🌙</div><div class="metric-details"><div class="metric-val">${pNight} vs ${sNight}</div><div class="metric-lbl">Night Wait (mins)</div></div></div>
+        `;
+        document.getElementById('routes-heading').textContent = 'Combined System Routes';
+        const routesContainer = document.getElementById('routes-list-container');
+        routesContainer.innerHTML = '';
+        pData.route_names.forEach(r => {
+          const b = document.createElement('span');
+          b.className = 'route-badge';
+          b.style.borderLeft = '3px solid var(--translink-blue)';
+          b.textContent = `P: ${r}`;
+          routesContainer.appendChild(b);
+        });
+        sData.route_names.forEach(r => {
+          const b = document.createElement('span');
+          b.className = 'route-badge';
+          b.style.borderLeft = '3px solid var(--teal-accent)';
+          b.textContent = `C: ${r}`;
+          routesContainer.appendChild(b);
+        });
+      }
+
+      renderChart(pData, sData);
+      renderNarrative(reportResult);
+    }
+
+    function renderChart(pData, sData) {
+      const labels = pData.period_summary.map(p => p.period.split(' (')[0]);
+      const datasets = [{
+        label: pData.place_name,
+        data: pData.period_summary.map(p => p.avg_headway_minutes),
+        backgroundColor: 'rgba(0,62,107,0.85)',
+        borderColor: 'rgb(0,62,107)',
+        borderWidth: 1.5,
+        borderRadius: 4
+      }];
+      if (sData) {
+        datasets.push({
+          label: sData.place_name,
+          data: sData.period_summary.map(p => p.avg_headway_minutes),
+          backgroundColor: 'rgba(13,148,136,0.85)',
+          borderColor: 'rgb(13,148,136)',
+          borderWidth: 1.5,
+          borderRadius: 4
+        });
+      }
+      const ctx = document.getElementById('waitTimesChart').getContext('2d');
+      if (waitTimesChartObj) waitTimesChartObj.destroy();
+      waitTimesChartObj = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' }, color: '#334155' } },
+            tooltip: { backgroundColor: '#0F172A', callbacks: { label: c => ` ${c.dataset.label}: ${c.raw} mins avg wait` } }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Average Wait (Minutes)', font: { family: "'Outfit', sans-serif", size: 12, weight: '700' }, color: '#1E293B' }, grid: { color: '#E2E8F0' }, ticks: { color: '#475569' } },
+            x: { grid: { display: false }, ticks: { color: '#475569', font: { family: "'Plus Jakarta Sans', sans-serif", weight: '500' } } }
+          }
+        }
+      });
+    }
+
+    function renderNarrative(reportResult) {
+      const reportBox = document.getElementById('narrative-report-text');
+      const verifiedBadge = document.getElementById('verified-badge');
+      verifiedBadge.style.display = reportResult.verified ? 'inline-flex' : 'none';
+
+      const text = reportResult.report;
+      reportBox.innerHTML = '';
+      let index = 0;
+      const words = text.split(' ');
+      function typeWord() {
+        if (index < words.length) {
+          const chunk = words.slice(0, index + 1).join(' ');
+          reportBox.innerHTML = chunk
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/^- (.*?)$/gm, '• $1')
+            .replace(/\n/g, '<br>');
+          index += 2;
+          setTimeout(typeWord, 12);
+        } else {
+          reportBox.innerHTML = text
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/^- (.*?)$/gm, '• $1')
+            .replace(/\n/g, '<br>');
+        }
+      }
+      typeWord();
+    }
+
+    function exportDataJSON() {
+      if (!latestReportData) return;
+      const str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(latestReportData, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute("href", str);
+      a.setAttribute("download", `transit_insights_${latestReportData.primary.place_name.replace(/[^a-z0-9]/gi,'_').toLowerCase()}.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    loadGTFSData();
+  </script>
+</body>
+</html>

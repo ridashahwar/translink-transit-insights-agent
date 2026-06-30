@@ -1,0 +1,17 @@
+# Never commit real API keys or secrets
+.env
+secrets.json
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+
+# Large raw data (keep only processed exports in /data)
+gtfs_data/
+*.zip
